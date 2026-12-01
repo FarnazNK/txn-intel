@@ -35,13 +35,42 @@ def prepare(df):
     return X.reset_index(drop=True), df["is_anomaly"].astype(int).to_numpy(), ts.reset_index(drop=True)
 
 
+def cost_policy(yv, pv, yt, pt, false_alert_cost=5., missed_cost=200.):
+    """Choose threshold on validation only; costs are hypothetical USD."""
+    def counts(y, p, t):
+        flagged = p >= t
+        return int(np.sum((y == 0) & flagged)), int(np.sum((y == 1) & ~flagged))
+    candidates = np.r_[np.unique(pv), np.nextafter(1., 2.)]
+    def loss(t):
+        fp, fn = counts(yv, pv, t)
+        return false_alert_cost*fp + missed_cost*fn
+    threshold = float(min(candidates, key=loss))
+    fp, fn = counts(yt, pt, threshold)
+    return {"threshold": threshold, "test_false_alerts": fp, "test_missed": fn,
+            "test_cost_usd": false_alert_cost*fp + missed_cost*fn,
+            "no_alert_cost_usd": missed_cost*int(yt.sum()),
+            "false_alert_cost_usd": false_alert_cost, "missed_cost_usd": missed_cost}
+
+
+def bootstrap_ap(y, p, repeats=300):
+    rng = np.random.default_rng(42)
+    values = []
+    for _ in range(repeats):
+        i = rng.integers(0, len(y), len(y))
+        if len(np.unique(y[i])) == 2:
+            values.append(average_precision_score(y[i], p[i]))
+    return np.percentile(values, [2.5, 97.5]).tolist() if values else None
+
+
 def run(path, output):
     X, y, ts = prepare(pd.read_parquet(path))
+    val_cutoff = ts.iloc[int(len(ts)*0.6)]
     cutoff = ts.iloc[int(len(ts)*0.8)]
-    train = (ts < cutoff).to_numpy()
-    test = ~train
-    if len(np.unique(y[train])) != 2 or len(np.unique(y[test])) != 2:
-        raise ValueError("Both temporal splits need both classes; generate more transactions.")
+    train = (ts < val_cutoff).to_numpy()
+    val = ((ts >= val_cutoff) & (ts < cutoff)).to_numpy()
+    test = (ts >= cutoff).to_numpy()
+    if any(len(np.unique(y[m])) != 2 for m in (train, val, test)):
+        raise ValueError("All temporal splits need both classes; generate more transactions.")
     models = {
         "Prevalence baseline": DummyClassifier(strategy="prior"),
         "Logistic regression": make_pipeline(StandardScaler(), LogisticRegression(max_iter=1000, random_state=42)),
@@ -54,12 +83,15 @@ def run(path, output):
     ax.axhline(y[test].mean(), linestyle="--", color="gray", label="Test prevalence")
     ax_cal.plot([0,1], [0,1], "--", color="gray")
     report = {"dataset": str(path), "cutoff": str(cutoff), "train_rows": int(train.sum()),
-              "test_rows": int(test.sum()), "test_prevalence": float(y[test].mean()), "models": {}}
+              "validation_rows": int(val.sum()), "validation_cutoff": str(val_cutoff), "test_rows": int(test.sum()), "test_prevalence": float(y[test].mean()), "models": {}}
     predictions = pd.DataFrame({"label": y[test]})
     for name, model in models.items():
         model.fit(X.loc[train], y[train])
         p = model.predict_proba(X.loc[test])[:,1]
         predictions[name] = p
+        pv = model.predict_proba(X.loc[val])[:,1]
+        decision = cost_policy(y[val], pv, y[test], p)
+        ci = bootstrap_ap(y[test], p)
         precision, recall, _ = precision_recall_curve(y[test], p)
         ap = average_precision_score(y[test], p)
         ax.step(recall, precision, where="post", label=f"{name} (AP={ap:.3f})")
@@ -75,6 +107,7 @@ def run(path, output):
             timings.append((perf_counter_ns()-start)/1e6)
         report["models"][name] = {"average_precision": float(ap),
             "roc_auc": float(roc_auc_score(y[test], p)), "brier": float(brier_score_loss(y[test], p)),
+            "ap_bootstrap_95": ci, "cost_policy": decision,
             "single_row_ms_p50": float(np.percentile(timings,50)),
             "single_row_ms_p95": float(np.percentile(timings,95)),
             "single_row_ms_p99": float(np.percentile(timings,99))}

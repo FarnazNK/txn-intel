@@ -1,4 +1,4 @@
-# TxnIntel — Financial Transaction Machine Learning & MLOps
+# TxnIntel — Financial Transaction ML & Risk Analytics
 
 **A hands-on reference platform for transaction anomaly detection, customer churn prediction, recommendation systems and end-to-end ML engineering.**
 
@@ -7,6 +7,22 @@
 Explore how financial transaction data moves from synthetic generation and point-in-time features to model training, inference, monitoring and LLM-assisted analysis — in one repository.
 
 **Start here:** [Models](./app/ml/models/) · [API](./app/api/main.py) · [Data generator](./scripts/generate_data.py) · [Tests](./tests/) · [CI](./.github/workflows/ci.yml)
+
+## Measured research results
+
+A chronological synthetic anomaly holdout from [GitHub Actions](https://github.com/FarnazNK/txn-intel/actions/runs/46542388429) contains **7,595 actual transactions**, including **1,519 test rows and 18 positive labels** (1.18% prevalence).
+
+| Model | Average precision ↑ | ROC-AUC ↑ | Brier ↓ | Warm p95 ↓ |
+| --- | ---: | ---: | ---: | ---: |
+| Prevalence baseline | 0.0118 | 0.5000 | 0.01173 | 0.007 ms |
+| Logistic regression | 0.1459 | 0.8484 | **0.01120** | 0.476 ms |
+| Gradient boosting | **0.2113** | **0.8542** | 0.01254 | 0.618 ms |
+
+![Measured precision-recall and calibration curves](./docs/images/measured-evaluation.svg)
+
+Boosting ranks anomalies better in this run; logistic regression has the lowest Brier score. With only 18 positive test examples, neither result establishes real-world performance. Latency measures warm single-row sklearn prediction on a Linux x86_64 CI runner, not HTTP serving. [Full archived methodology and metrics](./docs/results/2026-12-01.md).
+
+The current experiment adds a validation-only cost threshold and exploratory bootstrap uncertainty; these additions are not part of the archived results above.
 
 ## Why TxnIntel?
 
@@ -33,7 +49,7 @@ python -m venv .venv
 source .venv/bin/activate  # Windows: .venv\Scripts\activate
 python -m pip install -r requirements.txt
 docker compose up -d postgres redis
-python -m scripts.generate_data --merchants 10 --customers 200 --transactions 5000 --months 6 --seed 1
+python -m scripts.generate_data --merchants 10 --customers 1000 --transactions 20000 --months 12 --seed 1
 python -m scripts.load_to_postgres
 python -m scripts.train_all
 uvicorn app.api.main:app --reload
@@ -109,17 +125,13 @@ The data includes weekly and annual seasonality, customer cohort decay, merchant
 | [`scripts/`](./scripts/) | Generation, ingestion and training entry points |
 | [`tests/`](./tests/) | Automated tests |
 
-## Quantitative model evaluation
+## Mathematical foundations and design decisions
 
-![Illustrative precision–recall and model calibration charts](./docs/images/model-evaluation-preview.svg)
-
-*Illustrative chart layouts only; these curves are not measured model performance. Generate the actual plots with the research workflow below.*
-
-Precision–recall analysis highlights performance on rare anomaly labels, while calibration compares predicted probabilities with observed event frequencies. See the [CI workflow](https://github.com/FarnazNK/txn-intel/actions/workflows/ci.yml) for generated research artifacts when available.
+[Research methodology](./docs/research-methodology.md) covers reconstruction error, BPR, PSI, Brier score, decision costs, validation and framework trade-offs.
 
 ## Research lab: evaluation, charts and benchmarks
 
-A separate chronological holdout experiment compares a prevalence baseline, logistic regression and gradient boosting on synthetic anomaly labels. It uses transaction-time features only, fits on earlier transactions, and evaluates on later transactions. It does not claim to evaluate the registry's neural models.
+A separate chronological holdout experiment compares a prevalence baseline, logistic regression and gradient boosting on synthetic anomaly labels. It uses transaction-time features only, trains on the earliest 60%, chooses a decision threshold on the next 20%, and evaluates on the final 20% (timestamp ties stay together). It does not claim to evaluate the registry's neural models.
 
 ```bash
 pip install -r requirements-research.txt
@@ -128,7 +140,7 @@ python -m scripts.evaluate_anomaly
 streamlit run demo/app.py
 ```
 
-Outputs: precision–recall and calibration PNGs, average precision, ROC-AUC, Brier score, warm p50/p95/p99 model latency and holdout predictions in `reports/anomaly/`. CI is configured to upload this report on success. No benchmark figures are published until measured.
+Outputs: precision–recall and calibration PNGs, average precision, ROC-AUC, Brier score, warm p50/p95/p99 model latency and holdout predictions in `reports/anomaly/`. CI is configured to upload this report on success. The new report also includes validation-selected hypothetical decision costs and row-bootstrap AP intervals.
 
 **Notebooks:** [Temporal anomaly research](./notebooks/01_anomaly_research.ipynb) · [Threshold analysis](./notebooks/02_threshold_analysis.ipynb). Start JupyterLab from the repository root and use the root as the working directory.
 
@@ -144,7 +156,11 @@ Outputs: precision–recall and calibration PNGs, average precision, ROC-AUC, Br
 
 TxnIntel is an engineering reference project, not a production SaaS deployment, trading strategy or validated fraud prevention product. No public API, real-world predictive performance or production latency is claimed.
 
-Next steps: temporal evaluation of the registry's neural models, validation-only threshold selection, uncertainty estimates and a hosted demo. The existing neural training pipelines use their original split methods and are not certified leakage-free. The synthetic generator uses the current date, so seed alone does not fix the calendar window.
+Next steps: temporal evaluation of the registry's neural models, validation-only threshold selection, uncertainty estimates and a hosted demo. The existing neural training pipelines use their original split methods and are not certified leakage-free. The synthetic generator accepts --end-date to fix the calendar window.
+
+## Contributing
+
+[Contribution guidelines](./CONTRIBUTING.md).
 
 ## Feedback
 

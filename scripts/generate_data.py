@@ -92,6 +92,7 @@ def parse_args() -> Args:
     p.add_argument("--transactions", type=int, default=5_000_000)
     p.add_argument("--months", type=int, default=24)
     p.add_argument("--seed", type=int, default=42)
+    p.add_argument("--end-date", type=date.fromisoformat, default=None)
     a = p.parse_args()
     return Args(a.merchants, a.customers, a.transactions, a.months, a.seed)
 
@@ -404,7 +405,7 @@ def main() -> None:
     fake = Faker()
     Faker.seed(args.seed)
 
-    end_date = date.today()
+    end_date = args.end_date or date.today()
 
     print(f"Generating {args.merchants} merchants...")
     merchants = gen_merchants(args.merchants, end_date, rng, fake)
