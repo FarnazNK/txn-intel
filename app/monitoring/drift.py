@@ -5,8 +5,8 @@ Two metrics:
     against the training reference.
   - KS (Kolmogorov-Smirnov) statistic on model output scores.
 
-Both are stored in drift_metrics. A simple threshold (PSI > 0.2, KS > 0.1)
-flags the feature/model for retraining.
+PSI is stored in drift_metrics. KS is unavailable until a version-matched
+reference score distribution is persisted. PSI flags are heuristic.
 """
 from __future__ import annotations
 
@@ -32,8 +32,10 @@ def psi(reference: np.ndarray, current: np.ndarray, bins: int = PSI_BINS) -> flo
         return 0.0
     # Build bin edges from reference quantiles
     edges = np.unique(np.quantile(reference, np.linspace(0, 1, bins + 1)))
-    if len(edges) < 3:
-        return 0.0
+    if len(edges) == 1:
+        edges = np.array([-np.inf, edges[0], np.nextafter(edges[0], np.inf), np.inf])
+    else:
+        edges[0], edges[-1] = -np.inf, np.inf
     ref_hist, _ = np.histogram(reference, bins=edges)
     cur_hist, _ = np.histogram(current, bins=edges)
     ref_pct = np.clip(ref_hist / max(1, ref_hist.sum()), 1e-6, None)
@@ -101,21 +103,14 @@ def run_for_churn(reference_date: datetime) -> dict[str, Any]:
             flags.append({"feature": feature, "psi": score})
             log.warning("PSI flag: %s = %.3f", feature, score)
 
-    # KS on output score: compare current scores against a reference batch.
-    # In practice we'd score the reference set with the champion model offline
-    # and store that as the KS baseline. Here we compare against uniform noise
-    # for a placeholder — replace with real reference scores in production.
-    rng = np.random.default_rng(0)
-    reference_scores = rng.beta(2, 8, size=10_000)  # placeholder: typical churn proba
-    ks_stat, _ = stats.ks_2samp(reference_scores, current_pred["score"].values)
-    write_drift("churn", "_score", "ks", float(ks_stat))
-    if ks_stat > KS_THRESHOLD:
-        log.warning("KS flag on churn scores: %.3f", ks_stat)
+    # No version-matched reference scores are stored yet. Do not invent a baseline.
+    ks_stat = None
+    log.warning("KS unavailable: no stored reference scores")
 
     return {
         "psi_flags": flags,
-        "ks_score_stat": float(ks_stat),
-        "needs_retrain": len(flags) > 0 or ks_stat > KS_THRESHOLD,
+        "ks_score_stat": ks_stat,
+        "needs_retrain": len(flags) > 0,
     }
 
 

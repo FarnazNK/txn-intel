@@ -1,7 +1,7 @@
 """Tools available to the BI agent.
 
-All tools are read-only and run against an allowlist of SQL views to prevent
-arbitrary query execution. The agent can:
+Tools are intended for local synthetic-data exploration. The SQL keyword guard
+is not an enforced table/column allowlist or a tenant authorization boundary. The agent can:
   - run_sql: parameterized queries against safe views
   - search_tickets: semantic search over support tickets
   - get_customer_summary: aggregated metrics for one customer
@@ -73,7 +73,7 @@ def run_sql(query: str) -> dict[str, Any]:
                         row[k] = v.isoformat()
             return {"columns": cols, "rows": rows, "row_count": len(rows)}
     except Exception as e:
-        return {"error": f"query failed: {type(e).__name__}: {e}"}
+        return {"error": f"query failed: {type(e).__name__}"}
 
 
 def search_support_tickets(query: str, k: int = 5,
@@ -120,15 +120,18 @@ def get_merchant_summary(merchant_id: int) -> dict[str, Any]:
     sql = text("""
         SELECT
             m.id, m.name, m.industry, m.region,
-            COUNT(DISTINCT c.id) AS n_customers,
-            COUNT(t.id) AS lifetime_txns,
-            COALESCE(SUM(t.amount), 0)::float AS lifetime_revenue,
-            COALESCE(AVG(t.amount), 0)::float AS avg_ticket_size
+            (SELECT COUNT(*) FROM customers c WHERE c.merchant_id = m.id) AS n_customers,
+            t.lifetime_txns,
+            t.lifetime_revenue,
+            t.avg_ticket_size
         FROM merchants m
-        LEFT JOIN customers c ON c.merchant_id = m.id
-        LEFT JOIN transactions t ON t.merchant_id = m.id AND t.status = 'completed'
+        CROSS JOIN LATERAL (
+            SELECT COUNT(*) AS lifetime_txns,
+                   COALESCE(SUM(amount), 0)::float AS lifetime_revenue,
+                   COALESCE(AVG(amount), 0)::float AS avg_ticket_size
+            FROM transactions WHERE merchant_id = m.id AND status = 'completed'
+        ) t
         WHERE m.id = :mid
-        GROUP BY m.id
     """)
     with engine.connect() as conn:
         row = conn.execute(sql, {"mid": merchant_id}).first()

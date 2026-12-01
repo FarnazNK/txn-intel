@@ -1,11 +1,11 @@
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, FiniteFloat
 
 
 class ChurnRequest(BaseModel):
-    customer_id: int
+    customer_id: int = Field(gt=0)
 
 
 class ChurnResponse(BaseModel):
@@ -17,7 +17,7 @@ class ChurnResponse(BaseModel):
 
 
 class AnomalyRequest(BaseModel):
-    transaction_features: dict[str, float]
+    transaction_features: dict[str, FiniteFloat] = Field(min_length=1, max_length=64)
 
 
 class AnomalyResponse(BaseModel):
@@ -28,8 +28,8 @@ class AnomalyResponse(BaseModel):
 
 
 class RecommendRequest(BaseModel):
-    customer_id: int
-    n: int = 10
+    customer_id: int = Field(gt=0)
+    n: int = Field(default=10, ge=1, le=100)
 
 
 class RecommendItem(BaseModel):
@@ -44,9 +44,9 @@ class RecommendResponse(BaseModel):
 
 
 class TicketSearchRequest(BaseModel):
-    query: str
-    k: int = 10
-    merchant_id: int | None = None
+    query: str = Field(min_length=1, max_length=2000)
+    k: int = Field(default=10, ge=1, le=100)
+    merchant_id: int | None = Field(default=None, gt=0)
 
 
 class TicketSearchHit(BaseModel):
@@ -63,7 +63,7 @@ class TicketSearchResponse(BaseModel):
 
 
 class AgentRequest(BaseModel):
-    question: str
+    question: str = Field(min_length=1, max_length=8000)
 
 
 class AgentToolCall(BaseModel):

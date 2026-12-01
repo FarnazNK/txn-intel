@@ -49,7 +49,7 @@ jobs:
         run: python -m compileall -q app scripts tests
 
       - name: Unit tests (no DB needed)
-        run: pytest tests/test_registry.py tests/test_drift.py tests/test_agent_tools.py -v
+        run: pytest tests/test_registry.py tests/test_drift.py tests/test_agent_tools.py tests/test_review_regressions.py -v
 
       - name: Data generator smoke test
         run: pytest tests/test_data_generator.py -v

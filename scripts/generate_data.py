@@ -83,6 +83,7 @@ class Args:
     transactions: int
     months: int
     seed: int
+    end_date: date | None = None
 
 
 def parse_args() -> Args:
@@ -94,7 +95,7 @@ def parse_args() -> Args:
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--end-date", type=date.fromisoformat, default=None)
     a = p.parse_args()
-    return Args(a.merchants, a.customers, a.transactions, a.months, a.seed)
+    return Args(a.merchants, a.customers, a.transactions, a.months, a.seed, a.end_date)
 
 
 def gen_merchants(n: int, end_date: date, rng: np.random.Generator, fake: Faker) -> pd.DataFrame:
