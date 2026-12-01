@@ -61,3 +61,10 @@ def test_tickets_generated(generated):
     df = pd.read_parquet(generated / "tickets.parquet")
     assert len(df) > 0
     assert df["body"].str.len().min() > 10
+
+
+def test_explicit_end_date(monkeypatch):
+    from datetime import date
+    from scripts.generate_data import parse_args
+    monkeypatch.setattr(sys, "argv", ["generate_data", "--end-date", "2026-01-01"])
+    assert parse_args().end_date == date(2026, 1, 1)
