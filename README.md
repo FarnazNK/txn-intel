@@ -109,6 +109,14 @@ The data includes weekly and annual seasonality, customer cohort decay, merchant
 | [`scripts/`](./scripts/) | Generation, ingestion and training entry points |
 | [`tests/`](./tests/) | Automated tests |
 
+## Quantitative model evaluation
+
+![Illustrative precision–recall and model calibration charts](./docs/images/model-evaluation-preview.svg)
+
+*Illustrative chart layouts only; these curves are not measured model performance. Generate the actual plots with the research workflow below.*
+
+Precision–recall analysis highlights performance on rare anomaly labels, while calibration compares predicted probabilities with observed event frequencies. See the [CI workflow](https://github.com/FarnazNK/txn-intel/actions/workflows/ci.yml) for generated research artifacts when available.
+
 ## Research lab: evaluation, charts and benchmarks
 
 A separate chronological holdout experiment compares a prevalence baseline, logistic regression and gradient boosting on synthetic anomaly labels. It uses transaction-time features only, fits on earlier transactions, and evaluates on later transactions. It does not claim to evaluate the registry's neural models.
