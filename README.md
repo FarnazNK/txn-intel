@@ -93,7 +93,7 @@ The data includes weekly and annual seasonality, customer cohort decay, merchant
 - **Serving:** FastAPI loads champion models at startup and records predictions for monitoring.
 - **Drift:** nightly monitoring logic compares feature distributions with PSI and prediction distributions with the KS statistic against training references.
 - **Infrastructure:** Docker Compose for PostgreSQL/pgvector, Redis and the API.
-- **Quality:** GitHub Actions includes selected unit tests, generator smoke tests, a training attempt and Docker builds. Training commands currently tolerate failure, so CI is not a strict successful-training gate.
+- **Quality:** GitHub Actions includes selected unit tests, generator smoke tests, a training attempt and Docker builds. Training failures now fail CI; successful execution must be confirmed in GitHub Actions.
 
 ## Repository map
 
@@ -109,11 +109,34 @@ The data includes weekly and annual seasonality, customer cohort decay, merchant
 | [`scripts/`](./scripts/) | Generation, ingestion and training entry points |
 | [`tests/`](./tests/) | Automated tests |
 
+## Research lab: evaluation, charts and benchmarks
+
+A separate chronological holdout experiment compares a prevalence baseline, logistic regression and gradient boosting on synthetic anomaly labels. It uses transaction-time features only, fits on earlier transactions, and evaluates on later transactions. It does not claim to evaluate the registry's neural models.
+
+```bash
+pip install -r requirements-research.txt
+python -m scripts.generate_data --merchants 10 --customers 1000 --transactions 20000 --months 12 --seed 1
+python -m scripts.evaluate_anomaly
+streamlit run demo/app.py
+```
+
+Outputs: precision–recall and calibration PNGs, average precision, ROC-AUC, Brier score, warm p50/p95/p99 model latency and holdout predictions in `reports/anomaly/`. CI is configured to upload this report on success. No benchmark figures are published until measured.
+
+**Notebooks:** [Temporal anomaly research](./notebooks/01_anomaly_research.ipynb) · [Threshold analysis](./notebooks/02_threshold_analysis.ipynb). Start JupyterLab from the repository root and use the root as the working directory.
+
+**HTTP benchmark:** with the trained local API running, save a valid request body to a JSON file and run `python -m scripts.benchmark_api --url http://127.0.0.1:8000/predict/anomaly --payload payload.json`. Failed responses abort the benchmark. This measures sequential end-to-end HTTP latency, not production capacity.
+
+**Local demo:** the Streamlit research lab lets users inspect measured metrics, change an exploratory decision threshold and view the confusion matrix. No public deployment is claimed.
+
+## License
+
+[MIT](./LICENSE).
+
 ## Scope and roadmap
 
 TxnIntel is an engineering reference project, not a production SaaS deployment, trading strategy or validated fraud prevention product. No public API, real-world predictive performance or production latency is claimed.
 
-Potential next steps include strict end-to-end training checks, temporal holdout evaluation, precision-recall and calibration reports for imbalanced labels, baseline comparisons and reproducible inference latency benchmarks.
+Next steps: temporal evaluation of the registry's neural models, validation-only threshold selection, uncertainty estimates and a hosted demo. The existing neural training pipelines use their original split methods and are not certified leakage-free. The synthetic generator uses the current date, so seed alone does not fix the calendar window.
 
 ## Feedback
 

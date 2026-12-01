@@ -204,15 +204,8 @@ def make_train_pairs(train_pos: pd.DataFrame, user_emb: np.ndarray, item_emb: np
     rows: list[dict] = []
 
     def sample_negs(seen: set[int], n: int) -> list[int]:
-        out: list[int] = []
-        while len(out) < n:
-            cand = rng.choice(all_prod_idx, size=n * 2)
-            for c in cand:
-                if int(c) not in seen:
-                    out.append(int(c))
-                    if len(out) >= n:
-                        break
-        return out
+        available = np.array([i for i in all_prod_idx if int(i) not in seen])
+        return rng.choice(available, size=n, replace=True).tolist() if len(available) else []
 
     for cust_id, group in train_pos.groupby("customer_id"):
         if cust_id not in cust_to_idx:
@@ -322,7 +315,10 @@ def _evaluate_ranker(eval_pos: pd.DataFrame, ranker: keras.Model,
         if true_pid not in prod_to_idx:
             continue
         u_idx = cust_to_idx[cid]
-        neg_idx = rng.choice(all_prod_idx, size=99, replace=False)
+        available = all_prod_idx[all_prod_idx != prod_to_idx[true_pid]]
+        if len(available) == 0:
+            continue
+        neg_idx = rng.choice(available, size=min(99, len(available)), replace=False)
         cand_idx = np.append(neg_idx, prod_to_idx[true_pid])
         rng.shuffle(cand_idx)
         feats = []
@@ -438,7 +434,10 @@ def recommend(bundle: dict, customer_id: int, n: int = 10) -> list[tuple[int, fl
     scores = bundle["item_emb"] @ user_vec  # all items
 
     # Stage 1: top N_CANDIDATES by two-tower score
-    cand_idx = np.argpartition(-scores, N_CANDIDATES)[:N_CANDIDATES]
+    count = min(N_CANDIDATES, len(scores))
+    if count == 0:
+        return []
+    cand_idx = np.argpartition(-scores, count - 1)[:count]
     idx_to_prod = {idx: pid for pid, idx in prod_to_idx.items()}
     prod_feat_idx = bundle["prod_features"]
     feats: list[list[float]] = []

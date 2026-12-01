@@ -43,6 +43,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
+          pip install matplotlib==3.9.2
 
       - name: Lint imports compile
         run: python -m compileall -q app scripts tests
@@ -58,12 +59,19 @@ jobs:
           POSTGRES_HOST: localhost
           REDIS_HOST: localhost
         run: |
-          python -m scripts.generate_data --merchants 10 --customers 200 \
-            --transactions 5000 --months 6 --seed 1
+          python -m scripts.generate_data --merchants 10 --customers 1000 \
+            --transactions 20000 --months 12 --seed 1
           python -m scripts.load_to_postgres
-          python -m app.ml.models.churn || true
-          python -m app.ml.models.anomaly || true
-          python -m app.ml.models.recommend || true
+          python -m app.ml.models.churn
+          python -m app.ml.models.anomaly
+          python -m app.ml.models.recommend
+
+      - name: Temporal anomaly evaluation
+        run: python -m scripts.evaluate_anomaly
+      - uses: actions/upload-artifact@v4
+        with:
+          name: anomaly-research-report
+          path: reports/anomaly/
 
   docker-build:
     runs-on: ubuntu-latest

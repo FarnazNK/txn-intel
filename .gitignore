@@ -15,3 +15,6 @@ data/models/
 .DS_Store
 .idea/
 .vscode/
+
+reports/
+.ipynb_checkpoints/

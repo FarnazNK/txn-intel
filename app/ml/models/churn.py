@@ -81,7 +81,7 @@ class ChurnMLP(nn.Module):
 def build_labels(label_dates: list[date]) -> pd.DataFrame:
     """Build churn labels by joining transaction activity around each label date."""
     sql = text("""
-        WITH params AS (SELECT :label_date::date AS d),
+        WITH params AS (SELECT CAST(:label_date AS date) AS d),
         active_before AS (
             SELECT DISTINCT customer_id
             FROM transactions, params
@@ -116,7 +116,7 @@ def fetch_features_for_labels(labels: pd.DataFrame) -> pd.DataFrame:
         return labels
     sql = text("""
         SELECT f.* FROM feat_customer_daily f
-        JOIN (SELECT UNNEST(:cids) AS cid, UNNEST(:dates::date[]) AS d) k
+        JOIN (SELECT UNNEST(:cids) AS cid, UNNEST(CAST(:dates AS date[])) AS d) k
           ON f.customer_id = k.cid AND f.as_of_date = k.d
     """)
     with engine.connect() as conn:
@@ -168,6 +168,8 @@ def _train_mlp(X_tr: np.ndarray, y_tr: np.ndarray,
         model.train()
         running = 0.0
         for xb, yb in loader:
+            if xb.size(0) == 1:  # BatchNorm requires at least two training rows
+                continue
             xb, yb = xb.to(DEVICE), yb.to(DEVICE)
             optim.zero_grad()
             logits = model(xb)

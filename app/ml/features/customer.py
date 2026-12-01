@@ -52,7 +52,7 @@ CUSTOMER_FEATURES = [
 # (single customer at "now") use the same expression.
 _CUSTOMER_FEATURES_SQL = """
 WITH params AS (
-    SELECT :as_of_date::date AS as_of_date
+    SELECT CAST(:as_of_date AS date) AS as_of_date
 ),
 base_customers AS (
     SELECT c.id AS customer_id, c.signup_date

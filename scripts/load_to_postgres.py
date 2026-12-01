@@ -42,7 +42,7 @@ def copy_df(df: pd.DataFrame, table: str) -> None:
         df.to_csv(buf, index=False, header=False, sep="\t", na_rep="\\N")
         buf.seek(0)
         cols = ",".join(df.columns)
-        cur.copy_expert(f"COPY {table} ({cols}) FROM STDIN WITH (FORMAT csv, DELIMITER E'\\t', NULL '\\\\N')", buf)
+        cur.copy_expert(f"COPY {table} ({cols}) FROM STDIN WITH (FORMAT csv, DELIMITER E'\\t', NULL '\\N')", buf)
         raw.commit()
     finally:
         raw.close()
