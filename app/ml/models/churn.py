@@ -209,11 +209,15 @@ def _predict_proba(model: ChurnMLP, X: np.ndarray) -> np.ndarray:
     return 1.0 / (1.0 + np.exp(-logits))
 
 
-def evaluate(y_true: np.ndarray, y_proba: np.ndarray) -> dict[str, float]:
+def select_threshold(y_true: np.ndarray, y_proba: np.ndarray) -> float:
     p, r, t = precision_recall_curve(y_true, y_proba)
     f1s = 2 * p * r / np.clip(p + r, 1e-9, None)
     best_idx = int(np.nanargmax(f1s[:-1])) if len(f1s) > 1 else 0
     threshold = float(t[best_idx]) if len(t) else 0.5
+    return threshold
+
+
+def evaluate(y_true: np.ndarray, y_proba: np.ndarray, threshold: float = 0.5) -> dict[str, float]:
     y_pred = (y_proba >= threshold).astype(int)
     return {
         "roc_auc": float(roc_auc_score(y_true, y_proba)),
@@ -310,7 +314,8 @@ def train(label_dates: list[date] | None = None,
     model, train_info = _train_mlp(X_tr_s, y_tr, X_val_s, y_val, in_dim=in_dim)
 
     test_proba = _predict_proba(model, X_te_s)
-    metrics = evaluate(y_te, test_proba)
+    threshold = select_threshold(y_val, _predict_proba(model, X_val_s))
+    metrics = evaluate(y_te, test_proba, threshold)
     log.info("test metrics: %s", {k: round(v, 4) for k, v in metrics.items()})
 
     bundle = {

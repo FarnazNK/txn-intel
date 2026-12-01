@@ -27,7 +27,7 @@ from app.ml.registry import ModelRegistry
 
 log = get_logger(__name__)
 
-# Risk band thresholds for churn — calibrated from training metrics
+# Heuristic risk bands for churn; not calibrated probability bands
 RISK_BANDS = [(0.0, 0.20, "low"), (0.20, 0.50, "medium"),
               (0.50, 0.80, "high"), (0.80, 1.01, "critical")]
 
@@ -91,7 +91,8 @@ class InferenceService:
         X = np.array([[float(txn_features[k]) for k in order]], dtype=np.float32)
         score = float(anomaly_mod.score(self.anomaly_bundle, X)[0])
         threshold = 0.5
-        self._log_prediction("anomaly", self.anomaly_meta.version, 0, score, txn_features)
+        self._log_prediction("anomaly", self.anomaly_meta.version, 0, score,
+                             {k: txn_features[k] for k in order})
         return {"score": score, "is_anomalous": score >= threshold,
                 "threshold": threshold, "version": self.anomaly_meta.version}
 
