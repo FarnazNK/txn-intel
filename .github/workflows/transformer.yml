@@ -54,3 +54,7 @@ jobs:
         run: |
           python -m pip install pip-audit
           python -m pip_audit --local
+          # Audit the public PyTorch version separately because the CPU wheel
+          # local version suffix is not recognized by the PyPI advisory service.
+          python -c 'import torch; print("torch==" + torch.__version__.split("+")[0])' > /tmp/torch-audit.txt
+          python -m pip_audit --no-deps --disable-pip -r /tmp/torch-audit.txt

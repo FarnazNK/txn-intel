@@ -1,5 +1,7 @@
 # Optional isolated CPU experiment; install PyTorch from its official CPU index first.
-transformers>=4.57.6,<5
+transformers>=5.10,<6
+filelock>=4.3,<5
+setuptools>=84.1,<85
 safetensors>=0.6.2,<1
 numpy>=1.26.4,<3
 pandas>=2.2.3,<3
