@@ -125,6 +125,12 @@ The data includes weekly and annual seasonality, customer cohort decay, merchant
 | [`scripts/`](./scripts/) | Generation, ingestion and training entry points |
 | [`tests/`](./tests/) | Automated tests |
 
+## Hugging Face transaction sequence research
+
+An optional local experiment uses a small Hugging Face BERT encoder trained from scratch on synthetic transaction sequences. Strictly earlier same-customer history, chronological partitions, training-only scaling and validation-based checkpoint selection prevent future transaction features from entering training or evaluation inputs. The experiment compares against a current-transaction gradient boosting baseline on identical holdout rows and saves Safetensors weights and JSON metrics without automatic model promotion.
+
+See [Transformer research](./docs/transformer-research.md) for isolated CPU setup, security boundaries and execution instructions. No paid service or pretrained model download is required. Measured transformer results will only be reported after execution; pretrained fine-tuning and production integration are not implemented by this experiment.
+
 ## Mathematical foundations and design decisions
 
 [Research methodology](./docs/research-methodology.md) covers reconstruction error, BPR, PSI, Brier score, decision costs, validation and framework trade-offs.

@@ -1,0 +1,8 @@
+# Optional isolated CPU experiment; install PyTorch from its official CPU index first.
+transformers>=4.57.6,<5
+safetensors>=0.6.2,<1
+numpy>=1.26.4,<3
+pandas>=2.2.3,<3
+pyarrow>=19,<24
+scikit-learn>=1.6,<2
+pytest>=8.3,<10
